@@ -15,7 +15,7 @@ st.title("Multi-Purpose Gemini AI Studio")
 try:
     API_KEY = st.secrets["GEMINI_API_KEY"].strip()
     client = genai.Client(api_key=API_KEY)
-    MODEL_ID = "gemini-3.6-flash"
+    MODEL_ID = "gemini-3.5-flash-lite"
 
 except Exception as e:
     st.error(f"Gemini configuration error: {e}")
