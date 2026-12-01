@@ -3,26 +3,41 @@ import streamlit as st
 import pandas as pd
 from google import genai
 
-# 1. Page configuration
+# ---------------- PAGE CONFIGURATION ----------------
+
 st.set_page_config(
     page_title="Multi-Purpose Gemini AI Studio",
-    layout="centered"
+    page_icon="🤖",
+    layout="wide"
 )
 
-st.title("Multi-Purpose Gemini AI Studio")
+# ---------------- GEMINI CONFIGURATION ----------------
 
-# 2. Initialize Gemini Client
+MODEL_ID = "gemini-3.5-flash-lite"
+
 try:
-    API_KEY = st.secrets["GEMINI_API_KEY"].strip()
-    client = genai.Client(api_key=API_KEY)
-    MODEL_ID = "gemini-3.5-flash-lite"
+    api_key = st.secrets["GEMINI_API_KEY"].strip()
+
+    if not api_key:
+        st.error("Gemini API key is empty. Please update Streamlit Secrets.")
+        st.stop()
+
+    client = genai.Client(api_key=api_key)
+
+except KeyError:
+    st.error(
+        "GEMINI_API_KEY not found. "
+        "Please add it in Streamlit Cloud → Settings → Secrets."
+    )
+    st.stop()
 
 except Exception as e:
-    st.error(f"Gemini configuration error: {e}")
+    st.error(f"API configuration error: {e}")
     st.stop()
 
 
-# 3. Common Gemini response function
+# ---------------- GEMINI RESPONSE FUNCTION ----------------
+
 def generate_response(prompt):
 
     try:
@@ -34,154 +49,191 @@ def generate_response(prompt):
         if response.text:
             return response.text
 
-        return "No response was generated. Please try again."
+        return "No response generated. Please try again."
 
     except Exception as e:
-        st.error(f"Gemini API Error: {type(e).__name__}")
-        st.code(str(e))
-        return None
+        error_message = str(e)
+
+        if "401" in error_message or "UNAUTHENTICATED" in error_message:
+            return (
+                "API Authentication Error: Your Gemini API key is invalid. "
+                "Please create a fresh key in Google AI Studio and update "
+                "GEMINI_API_KEY in Streamlit Secrets."
+            )
+
+        elif "403" in error_message or "PERMISSION_DENIED" in error_message:
+            return (
+                "Permission Error: Check whether the Gemini API is enabled "
+                "and your API key has the required permissions."
+            )
+
+        elif "429" in error_message or "RESOURCE_EXHAUSTED" in error_message:
+            return (
+                "API quota or rate limit exceeded. Please check your "
+                "Google AI Studio usage and billing limits."
+            )
+
+        else:
+            return f"Gemini API Error: {error_message}"
 
 
-# 4. Sidebar navigation
-app_mode = st.sidebar.selectbox(
-    "Choose a Tool",
+# ---------------- APPLICATION TITLE ----------------
+
+st.title("🤖 Multi-Purpose Gemini AI Studio")
+
+st.write(
+    "An AI-powered application built using Google Gemini API "
+    "for assistance, creative writing and CSV data analysis."
+)
+
+st.divider()
+
+
+# ---------------- SIDEBAR ----------------
+
+st.sidebar.title("🚀 AI Studio")
+
+option = st.sidebar.radio(
+    "Choose an Application",
     [
         "Role-Based Assistant",
-        "Creative Writing Studio",
+        "Creative Writing",
         "CSV Data Analyzer"
     ]
 )
 
+st.sidebar.divider()
 
-# =====================================
-# APP 1: ROLE-BASED AI ASSISTANT
-# =====================================
+st.sidebar.info(
+    "Powered by Google Gemini AI"
+)
 
-if app_mode == "Role-Based Assistant":
 
-    st.header("Role-Based AI Assistant")
+# =====================================================
+# 1. ROLE-BASED ASSISTANT
+# =====================================================
+
+if option == "Role-Based Assistant":
+
+    st.header("💬 Role-Based AI Assistant")
 
     role = st.selectbox(
-        "Select Role",
-        ["Tutor", "Career Counselor", "Assistant", "General"]
+        "Select Assistant Role",
+        [
+            "Tutor",
+            "Career Counselor",
+            "Assistant",
+            "General"
+        ]
     )
 
-    query = st.text_area(
-        "Enter your question or topic:"
+    user_input = st.text_area(
+        "Enter your question",
+        placeholder="Ask anything..."
     )
 
-    if st.button("Generate Response"):
+    if st.button("Generate Response", key="assistant"):
 
-        if query.strip():
+        if user_input.strip():
 
-            if role == "Tutor":
-                prompt = f"""
-                You are a helpful tutor.
-                Explain the following concept clearly with examples:
+            prompt = f"""
+            You are an intelligent AI assistant.
 
-                {query}
-                """
+            Your assigned role is: {role}
 
-            elif role == "Career Counselor":
-                prompt = f"""
-                You are a professional career counselor.
-                Provide useful career guidance for the following:
+            Answer the following question clearly and helpfully.
 
-                {query}
-                """
+            User Question:
+            {user_input}
+            """
 
-            elif role == "Assistant":
-                prompt = f"""
-                You are a smart AI assistant.
-                Help with the following request:
-
-                {query}
-                """
-
-            else:
-                prompt = f"""
-                You are a general-purpose AI assistant.
-                Respond clearly to:
-
-                {query}
-                """
-
-            with st.spinner("Thinking..."):
+            with st.spinner("Gemini is generating your response..."):
 
                 result = generate_response(prompt)
 
-                if result:
-                    st.markdown(result)
+            st.subheader("AI Response")
+            st.markdown(result)
 
         else:
-            st.warning("Please enter a query.")
+            st.warning("Please enter a question.")
 
 
-# =====================================
-# APP 2: CREATIVE WRITING STUDIO
-# =====================================
+# =====================================================
+# 2. CREATIVE WRITING
+# =====================================================
 
-elif app_mode == "Creative Writing Studio":
+elif option == "Creative Writing":
 
-    st.header("Creative Writing Generator")
+    st.header("✍️ AI Creative Writing Studio")
 
-    style = st.selectbox(
-        "Select Format",
-        ["Story", "Poem", "Blog", "Script", "Quote"]
+    writing_type = st.selectbox(
+        "Select Writing Type",
+        [
+            "Story",
+            "Poem",
+            "Blog",
+            "Script",
+            "Quote"
+        ]
     )
 
     topic = st.text_input(
-        "Enter a topic or theme:"
+        "Enter your Topic",
+        placeholder="Example: Artificial Intelligence"
     )
 
-    if st.button("Write"):
+    tone = st.selectbox(
+        "Select Writing Tone",
+        [
+            "Professional",
+            "Creative",
+            "Informative",
+            "Funny",
+            "Inspirational"
+        ]
+    )
+
+    if st.button("Generate Content", key="writing"):
 
         if topic.strip():
 
-            prompts = {
-                "Story": f"Write a creative short story about: {topic}",
-                "Poem": f"Write a meaningful poem about: {topic}",
-                "Blog": f"Write an informative blog about: {topic}",
-                "Script": f"Write a creative script about: {topic}",
-                "Quote": f"Generate meaningful quotes about: {topic}"
-            }
+            prompt = f"""
+            You are a professional creative writer.
 
-            prompt = prompts[style]
+            Writing Type: {writing_type}
+            Topic: {topic}
+            Tone: {tone}
 
-            with st.spinner("Writing..."):
+            Generate original, engaging and well-structured content.
+            """
+
+            with st.spinner("Creating your content..."):
 
                 result = generate_response(prompt)
 
-                if result:
-                    st.markdown(result)
+            st.subheader("Generated Content")
+            st.markdown(result)
 
         else:
             st.warning("Please enter a topic.")
 
 
-# =====================================
-# APP 3: AI CSV DATA ANALYZER
-# =====================================
+# =====================================================
+# 3. CSV DATA ANALYZER
+# =====================================================
 
-elif app_mode == "CSV Data Analyzer":
+elif option == "CSV Data Analyzer":
 
-    st.header("AI CSV Data Analyzer")
+    st.header("📊 AI CSV Data Analyzer")
+
+    st.write(
+        "Upload a CSV file and ask Gemini questions "
+        "about your dataset."
+    )
 
     uploaded_file = st.file_uploader(
-        "Upload a CSV file",
+        "Upload your CSV File",
         type=["csv"]
-    )
-
-    max_rows = st.slider(
-        "Number of sample rows to send to AI",
-        min_value=5,
-        max_value=50,
-        value=10
-    )
-
-    task_description = st.text_input(
-        "What insights do you want?",
-        value="Give me key statistical insights and trends."
     )
 
     if uploaded_file is not None:
@@ -189,45 +241,87 @@ elif app_mode == "CSV Data Analyzer":
         try:
             df = pd.read_csv(uploaded_file)
 
-            st.write("### Data Preview")
+            st.success("CSV file uploaded successfully!")
 
-            st.dataframe(df.head(max_rows))
+            st.subheader("Dataset Preview")
 
-            st.write("### Dataset Information")
+            st.dataframe(df.head(10), use_container_width=True)
 
-            st.write("Rows:", df.shape[0])
-            st.write("Columns:", df.shape[1])
+            col1, col2 = st.columns(2)
 
-            if st.button("Analyze Data"):
+            with col1:
+                st.metric("Total Rows", df.shape[0])
 
-                csv_text = df.head(max_rows).to_csv(
-                    index=False
-                )
+            with col2:
+                st.metric("Total Columns", df.shape[1])
 
-                prompt = f"""
-                You are an expert data analyst.
+            st.subheader("Dataset Information")
 
-                Analyze the following dataset.
+            st.write("Column Names:", list(df.columns))
 
-                Dataset:
-                {csv_text}
+            st.write("Missing Values:")
 
-                Task:
-                {task_description}
+            st.dataframe(
+                df.isnull().sum().rename("Missing Values")
+            )
 
-                Provide:
-                1. Important observations
-                2. Key trends
-                3. Statistical insights
-                4. Useful conclusions
-                """
+            question = st.text_area(
+                "Ask a question about your dataset",
+                placeholder="Example: Explain the important patterns in this dataset."
+            )
 
-                with st.spinner("Analyzing dataset..."):
+            if st.button("Analyze Dataset", key="csv"):
 
-                    result = generate_response(prompt)
+                if question.strip():
 
-                    if result:
-                        st.markdown(result)
+                    # Limit data sent to the API
+                    sample_df = df.head(100)
+
+                    csv_data = sample_df.to_csv(index=False)
+
+                    prompt = f"""
+                    You are an expert data analyst.
+
+                    Analyze the following CSV dataset.
+
+                    Dataset shape:
+                    {df.shape}
+
+                    Column names:
+                    {list(df.columns)}
+
+                    Dataset sample (maximum 100 rows):
+                    {csv_data}
+
+                    User Question:
+                    {question}
+
+                    Provide a clear explanation with useful
+                    observations and insights.
+
+                    If the sample is insufficient to answer,
+                    mention this limitation.
+                    """
+
+                    with st.spinner("Analyzing your dataset..."):
+
+                        result = generate_response(prompt)
+
+                    st.subheader("Analysis Results")
+
+                    st.markdown(result)
+
+                else:
+                    st.warning("Please enter a question.")
 
         except Exception as e:
-            st.error(f"CSV processing error: {e}")
+            st.error(f"Unable to read CSV file: {e}")
+
+
+# ---------------- FOOTER ----------------
+
+st.divider()
+
+st.caption(
+    "Multi-Purpose Gemini AI Studio | Powered by Google Gemini API"
+)
